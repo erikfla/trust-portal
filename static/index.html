@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trust Portal</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a2332;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #1f3864;
+      color: white;
+      padding: 1.2rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .header-logo {
+      width: 36px; height: 36px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.3px; }
+    header span { font-size: 0.85rem; color: #8ab4d8; margin-top: 2px; display: block; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: #162d56;
+      padding: 0 2rem;
+    }
+    .tab-btn {
+      padding: 0.75rem 1.5rem;
+      background: none;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: #8ab4d8;
+      font-size: 0.92rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 0.5rem;
+    }
+    .tab-btn:hover { color: white; }
+    .tab-btn.active { color: white; border-bottom-color: #4a9eed; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    main {
+      flex: 1;
+      max-width: 780px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem;
+      width: 100%;
+    }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed #2e5fa3;
+      border-radius: 12px;
+      background: white;
+      padding: 2.5rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: #1f3864; background: #eef3fa; }
+    .dropzone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .dropzone-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .dropzone h2 { font-size: 1.05rem; color: #1f3864; margin-bottom: 0.4rem; }
+    .dropzone p { font-size: 0.88rem; color: #5a7a9a; }
+
+    .selected-file {
+      margin-top: 0.75rem;
+      text-align: center;
+      font-size: 0.88rem;
+      color: #2e5fa3;
+      font-weight: 500;
+      min-height: 1.3rem;
+    }
+
+    /* Signer form */
+    .sign-form {
+      background: white;
+      border: 1px solid #dce8f5;
+      border-radius: 12px;
+      padding: 1.75rem;
+      margin-top: 1.25rem;
+    }
+    .sign-form h3 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #5a7a9a;
+      margin-bottom: 1.25rem;
+      font-weight: 600;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    .form-row.single { grid-template-columns: 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 0.35rem; }
+    .form-group label { font-size: 0.83rem; font-weight: 600; color: #2e3e55; }
+    .form-group label .req { color: #c0392b; margin-left: 2px; }
+    .form-group input {
+      padding: 0.6rem 0.85rem;
+      border: 1.5px solid #ccd8ea;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      color: #1a2332;
+      font-family: inherit;
+      transition: border-color 0.15s;
+      outline: none;
+    }
+    .form-group input:focus { border-color: #2e5fa3; }
+    .form-group input::placeholder { color: #aab8c8; }
+
+    /* Signature preview */
+    .sig-preview {
+      border: 1.5px solid #2e5fa3;
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      margin-top: 1.25rem;
+      background: #f8fbff;
+    }
+    .sig-preview-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #5a7a9a;
+      margin-bottom: 0.6rem;
+      font-weight: 600;
+    }
+    .sig-preview-box {
+      border: 1px solid #2e5fa3;
+      border-radius: 5px;
+      padding: 0.7rem 0.9rem;
+      background: white;
+      font-size: 0.82rem;
+      line-height: 1.75;
+      color: #1a2332;
+      font-family: "Courier New", monospace;
+      min-height: 90px;
+    }
+    .preview-name { font-weight: 700; font-size: 0.9rem; color: #1f3864; display: block; }
+    .preview-ca   { color: #5a7a9a; font-style: italic; display: block; }
+    .preview-meta { display: block; }
+
+    /* Buttons */
+    .btn {
+      display: block;
+      margin: 1.5rem auto 0;
+      padding: 0.85rem 2.5rem;
+      background: #2e5fa3;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: #1f3864; }
+    .btn:disabled { background: #b0c4d8; cursor: not-allowed; }
+    .btn.green { background: #1a7a4a; }
+    .btn.green:hover { background: #145e39; }
+    .btn.green:disabled { background: #b0c4d8; cursor: not-allowed; }
+
+    /* Spinner */
+    .spinner {
+      display: none;
+      margin: 2rem auto;
+      text-align: center;
+      color: #2e5fa3;
+      font-size: 0.95rem;
+    }
+    .spinner::before {
+      content: "";
+      display: block;
+      width: 36px; height: 36px;
+      border: 3px solid #d0e0f0;
+      border-top-color: #2e5fa3;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 0.75rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Verify result */
+    #result { margin-top: 2rem; display: none; }
+
+    .result-header {
+      border-radius: 10px 10px 0 0;
+      padding: 1.2rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .result-header.valid   { background: #1a7a4a; color: white; }
+    .result-header.invalid { background: #c0392b; color: white; }
+    .result-header.warning { background: #e67e22; color: white; }
+    .result-header .badge  { font-size: 1.6rem; }
+    .result-header h2      { font-size: 1.1rem; font-weight: 700; }
+    .result-header p       { font-size: 0.85rem; opacity: 0.9; margin-top: 2px; }
+
+    .result-body {
+      background: white;
+      border: 1px solid #dce8f5;
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      padding: 1.5rem;
+    }
+
+    .sig-card {
+      border: 1px solid #dce8f5;
+      border-radius: 8px;
+      padding: 1.2rem;
+      margin-bottom: 1rem;
+    }
+    .sig-card:last-child { margin-bottom: 0; }
+
+    .sig-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      color: #1f3864;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .checks { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .check.ok   { background: #e6f4ed; color: #1a7a4a; }
+    .check.fail { background: #fdecea; color: #c0392b; }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 0.4rem 1rem;
+      font-size: 0.88rem;
+    }
+    .info-label { color: #5a7a9a; font-weight: 500; }
+    .info-value { color: #1a2332; word-break: break-word; }
+
+    .has-tooltip { position: relative; cursor: help; border-bottom: 1px dashed #5a7a9a; }
+    .has-tooltip::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: 125%; left: 0;
+      background: #1f3864; color: white;
+      padding: 4px 8px; border-radius: 5px;
+      font-size: 0.78rem; white-space: nowrap;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.15s;
+    }
+    .has-tooltip:hover::after { opacity: 1; }
+
+    .platform-banner {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #f0f4fa; border: 1px solid #dce8f5;
+      border-radius: 8px; padding: 0.85rem 1.1rem;
+      margin-bottom: 1rem; gap: 1rem;
+    }
+    .platform-name { font-size: 0.88rem; color: #2e5fa3; font-weight: 600; }
+    .platform-sub  { font-size: 0.8rem; color: #5a7a9a; margin-top: 2px; }
+    .platform-link {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.4rem 0.9rem; background: #2e5fa3; color: white;
+      border-radius: 6px; font-size: 0.82rem; font-weight: 600;
+      text-decoration: none; white-space: nowrap;
+      transition: background 0.2s;
+    }
+    .platform-link:hover { background: #1f3864; }
+
+    /* Trust Portal CA banner */
+    .internal-ca-banner {
+      display: flex; align-items: center; gap: 0.75rem;
+      background: #eef7f2; border: 1px solid #a8d8bb;
+      border-radius: 8px; padding: 0.75rem 1rem;
+      margin-bottom: 1rem;
+    }
+    .internal-ca-icon { font-size: 1.3rem; }
+    .internal-ca-name { font-size: 0.88rem; color: #1a7a4a; font-weight: 600; }
+    .internal-ca-sub  { font-size: 0.78rem; color: #3a7a5a; margin-top: 1px; }
+
+    /* Sign success */
+    #sign-result { margin-top: 1.5rem; display: none; }
+    .sign-success { border-radius: 10px; overflow: hidden; box-shadow: 0 2px 12px rgba(26,122,74,0.15); }
+    .sign-success-header {
+      background: #1a7a4a; color: white;
+      padding: 1.1rem 1.4rem;
+      display: flex; align-items: center; gap: 0.75rem;
+    }
+    .sign-success-header .badge { font-size: 1.5rem; }
+    .sign-success-header h2 { font-size: 1rem; font-weight: 700; }
+    .sign-success-header p  { font-size: 0.83rem; opacity: 0.85; margin-top: 2px; }
+    .sign-success-body {
+      background: white;
+      border: 1px solid #a8d8bb;
+      border-top: none;
+      padding: 1.4rem;
+    }
+    .sign-detail-grid {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      gap: 0.4rem 1rem;
+      font-size: 0.88rem;
+      margin-bottom: 1.25rem;
+    }
+    .sign-detail-label { color: #5a7a9a; font-weight: 500; }
+    .sign-detail-value { color: #1a2332; }
+    .download-btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.7rem 1.5rem;
+      background: #1a7a4a; color: white;
+      border: none; border-radius: 7px;
+      font-size: 0.92rem; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+      transition: background 0.2s;
+    }
+    .download-btn:hover { background: #145e39; }
+
+    .error-box {
+      background: #fdecea;
+      border: 1px solid #f5b7b1;
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      color: #922b21;
+      font-size: 0.9rem;
+    }
+
+    .no-sig {
+      text-align: center;
+      padding: 2rem;
+      color: #5a7a9a;
+      font-size: 0.95rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      font-size: 0.8rem;
+      color: #8ab4d8;
+    }
+
+    @media (max-width: 520px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-logo">🔐</div>
+  <div>
+    <h1>Trust Portal</h1>
+    <span>Verifisering og signering av dokumenter · Tillit AS</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('verify', this)">🔍 Verifiser</button>
+  <button class="tab-btn" onclick="switchTab('sign', this)">✍️ Signer</button>
+</nav>
+
+<main>
+
+  <!-- ===== VERIFISER-FANE ===== -->
+  <div id="tab-verify" class="tab-panel active">
+    <div class="dropzone" id="dropzone-verify">
+      <input type="file" id="fileInputVerify" accept=".pdf">
+      <div class="dropzone-icon">📄</div>
+      <h2>Last opp et PDF-dokument</h2>
+      <p>Dra og slipp her, eller klikk for å velge fil</p>
+    </div>
+    <div class="selected-file" id="selectedFileVerify"></div>
+    <button class="btn" id="verifyBtn" disabled onclick="verify()">Verifiser dokument</button>
+    <div class="spinner" id="spinnerVerify">Verifiserer signaturer…</div>
+    <div id="result"></div>
+  </div>
+
+  <!-- ===== SIGNER-FANE ===== -->
+  <div id="tab-sign" class="tab-panel">
+
+    <div class="dropzone" id="dropzone-sign">
+      <input type="file" id="fileInputSign" accept=".pdf">
+      <div class="dropzone-icon">📝</div>
+      <h2>Last opp dokumentet du vil signere</h2>
+      <p>Dra og slipp her, eller klikk for å velge fil</p>
+    </div>
+    <div class="selected-file" id="selectedFileSign"></div>
+
+    <div class="sign-form">
+      <h3>Signatarinformasjon</h3>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Fullt navn <span class="req">*</span></label>
+          <input type="text" id="sigFullName" placeholder="Ola Nordmann" oninput="updatePreview(); updateSignBtn()">
+        </div>
+        <div class="form-group">
+          <label>Stilling / tittel</label>
+          <input type="text" id="sigTitle" placeholder="Daglig leder" oninput="updatePreview()">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Organisasjon</label>
+          <input type="text" id="sigOrg" placeholder="Eksempel AS" oninput="updatePreview()">
+        </div>
+        <div class="form-group">
+          <label>E-post</label>
+          <input type="email" id="sigEmail" placeholder="ola@eksempel.no">
+        </div>
+      </div>
+
+      <div class="form-row single">
+        <div class="form-group">
+          <label>Signeringsgrunn</label>
+          <input type="text" id="sigReason" value="Jeg godkjenner dette dokumentet">
+        </div>
+      </div>
+
+      <!-- Live preview -->
+      <div class="sig-preview">
+        <div class="sig-preview-label">📋 Forhåndsvisning av signaturfelt i PDF</div>
+        <div class="sig-preview-box" id="sigPreviewBox">
+          <span class="preview-name" id="prev-name">Ola Nordmann</span>
+          <span class="preview-meta" id="prev-extra"></span>
+          <span class="preview-meta">Dato: dd.mm.åååå hh:mm UTC</span>
+          <span class="preview-ca">Utstedt av: Tillit Root CA G1 · Tillit AS</span>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn green" id="signBtn" disabled onclick="signDocument()">
+      ✍️ Signer dokument
+    </button>
+    <div class="spinner" id="spinnerSign">Signerer dokumentet…</div>
+    <div id="sign-result"></div>
+  </div>
+
+</main>
+
+<footer>Trust Portal — Tillit AS · Tillit Root CA G1 · lokalt utviklingsmiljø</footer>
+
+<script>
+  /* ===== TAB SWITCHING ===== */
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  /* ===== VERIFY ===== */
+  const fileInputVerify    = document.getElementById('fileInputVerify');
+  const dropzoneVerify     = document.getElementById('dropzone-verify');
+  const verifyBtn          = document.getElementById('verifyBtn');
+  const selectedFileVerify = document.getElementById('selectedFileVerify');
+  const spinnerVerify      = document.getElementById('spinnerVerify');
+  const resultDiv          = document.getElementById('result');
+  let verifyFile = null;
+
+  fileInputVerify.addEventListener('change', () => {
+    if (fileInputVerify.files[0]) setVerifyFile(fileInputVerify.files[0]);
+  });
+  dropzoneVerify.addEventListener('dragover', e => { e.preventDefault(); dropzoneVerify.classList.add('dragover'); });
+  dropzoneVerify.addEventListener('dragleave', () => dropzoneVerify.classList.remove('dragover'));
+  dropzoneVerify.addEventListener('drop', e => {
+    e.preventDefault(); dropzoneVerify.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f && f.name.toLowerCase().endsWith('.pdf')) setVerifyFile(f);
+  });
+
+  function setVerifyFile(f) {
+    verifyFile = f;
+    selectedFileVerify.textContent = `📎 ${f.name} (${(f.size/1024).toFixed(1)} KB)`;
+    verifyBtn.disabled = false;
+    resultDiv.style.display = 'none';
+    resultDiv.innerHTML = '';
+  }
+
+  async function verify() {
+    if (!verifyFile) return;
+    verifyBtn.disabled = true;
+    spinnerVerify.style.display = 'block';
+    resultDiv.style.display = 'none';
+    resultDiv.innerHTML = '';
+    const form = new FormData();
+    form.append('file', verifyFile);
+    try {
+      const resp = await fetch('/verify', { method: 'POST', body: form });
+      const data = await resp.json();
+      if (!resp.ok) showVerifyError(data.detail || 'Ukjent feil.');
+      else showResult(data);
+    } catch { showVerifyError('Kunne ikke nå API-et. Er serveren kjørende?'); }
+    finally { spinnerVerify.style.display = 'none'; verifyBtn.disabled = false; }
+  }
+
+  function showVerifyError(msg) {
+    resultDiv.innerHTML = `<div class="error-box">⚠️ ${msg}</div>`;
+    resultDiv.style.display = 'block';
+  }
+
+  function check(ok, label) {
+    return `<span class="check ${ok ? 'ok' : 'fail'}">${ok ? '✓' : '✗'} ${label}</span>`;
+  }
+
+  const TILLIT_CA = 'Tillit Root CA G1';
+
+  function showResult(data) {
+    if (!data.has_signatures) {
+      let platformHtml = '';
+      if (data.platform) {
+        platformHtml = `
+          <div class="platform-banner">
+            <div>
+              <div class="platform-name">📋 Signert via ${data.platform.name}</div>
+              <div class="platform-sub">Ingen PKI-signatur — signatærer verifiseres hos plattformen</div>
+            </div>
+            <a class="platform-link" href="${data.platform.verify_url}" target="_blank" rel="noopener">
+              Verifiser signatærer →
+            </a>
+          </div>`;
+      }
+      const noSigMsg = data.platform
+        ? 'Dokumentet er signert via en ekstern plattform, men inneholder ingen kryptografisk PDF-signatur.'
+        : 'Dokumentet inneholder ingen digitale signaturer.';
+      resultDiv.innerHTML = `
+        <div class="result-header warning">
+          <span class="badge">⚠️</span>
+          <div><h2>Ingen PKI-signatur funnet</h2><p>${data.filename}</p></div>
+        </div>
+        <div class="result-body">${platformHtml}<div class="no-sig">${noSigMsg}</div></div>`;
+      resultDiv.style.display = 'block';
+      return;
+    }
+
+    const allValid = data.overall_valid;
+    const hClass   = allValid ? 'valid' : 'invalid';
+    const hIcon    = allValid ? '✅' : '❌';
+    const hText    = allValid ? 'Alle signaturer er gyldige' : 'En eller flere signaturer er ugyldige';
+    const subText  = `${data.filename} — ${data.signature_count} signatur${data.signature_count !== 1 ? 'er' : ''}`;
+
+    let platformHtml = '';
+    if (data.platform) {
+      platformHtml = `
+        <div class="platform-banner">
+          <div>
+            <div class="platform-name">📋 Signert via ${data.platform.name}</div>
+            <div class="platform-sub">Individuelle signatærer verifiseres hos plattformen</div>
+          </div>
+          <a class="platform-link" href="${data.platform.verify_url}" target="_blank" rel="noopener">
+            Verifiser signatærer →
+          </a>
+        </div>`;
+    }
+
+    const hasInternalSig = data.signatures.some(s => s.issuer && s.issuer.includes(TILLIT_CA));
+    let internalCaBanner = '';
+    if (hasInternalSig) {
+      internalCaBanner = `
+        <div class="internal-ca-banner">
+          <span class="internal-ca-icon">🏛️</span>
+          <div>
+            <div class="internal-ca-name">Tillit Root CA G1 · Tillit AS</div>
+            <div class="internal-ca-sub">Signert med Trust Portal intern CA — verifisert lokalt</div>
+          </div>
+        </div>`;
+    }
+
+    const cards = data.signatures.map(s => {
+      if (s.error && !s.signer.name) {
+        return `<div class="sig-card">
+          <div class="sig-title">Signatur ${s.index + 1}</div>
+          <div class="error-box">Feil: ${s.error}</div>
+        </div>`;
+      }
+      const name = s.signer.name || '(ukjent)';
+      const org  = s.signer.organization || '';
+      const isInternal = s.issuer && s.issuer.includes(TILLIT_CA);
+      const sigLabel = `<span class="has-tooltip" data-tooltip="Signatær (juridisk betegnelse)">Signert av</span>`;
+      const rows = [
+        [sigLabel,    name + (org ? ` — ${org}` : '')],
+        ['Tidspunkt', s.signed_at || '(ukjent)'],
+        ['Utsteder',  s.issuer    || '(ukjent CA)'],
+        ['Serienummer', s.cert_serial || '—'],
+      ].map(([l, v]) =>
+        `<span class="info-label">${l}</span><span class="info-value">${v}</span>`
+      ).join('');
+
+      return `<div class="sig-card">
+        <div class="sig-title">Signatur ${s.index + 1}${isInternal ? ' · Trust Portal' : ''}</div>
+        <div class="checks">
+          ${check(s.valid,   'Gyldig signatur')}
+          ${check(s.intact,  'Dokument uendret')}
+          ${check(s.trusted, 'Betrodd CA')}
+        </div>
+        <div class="info-grid">${rows}</div>
+        ${s.error ? `<div class="error-box" style="margin-top:1rem">Merknad: ${s.error}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    resultDiv.innerHTML = `
+      <div class="result-header ${hClass}">
+        <span class="badge">${hIcon}</span>
+        <div><h2>${hText}</h2><p>${subText}</p></div>
+      </div>
+      <div class="result-body">${internalCaBanner}${platformHtml}${cards}</div>`;
+    resultDiv.style.display = 'block';
+  }
+
+  /* ===== SIGN ===== */
+  const fileInputSign    = document.getElementById('fileInputSign');
+  const dropzoneSign     = document.getElementById('dropzone-sign');
+  const signBtn          = document.getElementById('signBtn');
+  const selectedFileSign = document.getElementById('selectedFileSign');
+  const spinnerSign      = document.getElementById('spinnerSign');
+  const signResultDiv    = document.getElementById('sign-result');
+  let signFile = null;
+
+  fileInputSign.addEventListener('change', () => {
+    if (fileInputSign.files[0]) setSignFile(fileInputSign.files[0]);
+  });
+  dropzoneSign.addEventListener('dragover', e => { e.preventDefault(); dropzoneSign.classList.add('dragover'); });
+  dropzoneSign.addEventListener('dragleave', () => dropzoneSign.classList.remove('dragover'));
+  dropzoneSign.addEventListener('drop', e => {
+    e.preventDefault(); dropzoneSign.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f && f.name.toLowerCase().endsWith('.pdf')) setSignFile(f);
+  });
+
+  function setSignFile(f) {
+    signFile = f;
+    selectedFileSign.textContent = `📎 ${f.name} (${(f.size/1024).toFixed(1)} KB)`;
+    updateSignBtn();
+    signResultDiv.style.display = 'none';
+    signResultDiv.innerHTML = '';
+  }
+
+  function updateSignBtn() {
+    const name = document.getElementById('sigFullName').value.trim();
+    signBtn.disabled = !(signFile && name.length > 0);
+  }
+
+  function updatePreview() {
+    const name  = document.getElementById('sigFullName').value.trim() || 'Ola Nordmann';
+    const title = document.getElementById('sigTitle').value.trim();
+    const org   = document.getElementById('sigOrg').value.trim();
+    document.getElementById('prev-name').textContent = name;
+    const extra = [title && `Stilling: ${title}`, org && `Org: ${org}`].filter(Boolean).join('\n');
+    document.getElementById('prev-extra').textContent = extra ? extra + '\n' : '';
+  }
+
+  async function signDocument() {
+    if (!signFile) return;
+    const name = document.getElementById('sigFullName').value.trim();
+    if (!name) return;
+
+    signBtn.disabled = true;
+    spinnerSign.style.display = 'block';
+    signResultDiv.style.display = 'none';
+    signResultDiv.innerHTML = '';
+
+    const form = new FormData();
+    form.append('file',         signFile);
+    form.append('full_name',    name);
+    form.append('title',        document.getElementById('sigTitle').value.trim());
+    form.append('organization', document.getElementById('sigOrg').value.trim());
+    form.append('email',        document.getElementById('sigEmail').value.trim());
+    form.append('reason',       document.getElementById('sigReason').value.trim());
+
+    try {
+      const resp = await fetch('/sign', { method: 'POST', body: form });
+
+      if (!resp.ok) {
+        const err = await resp.json();
+        showSignError(err.detail || 'Ukjent feil fra API.');
+        return;
+      }
+
+      const signerName = resp.headers.get('X-Signer') || name;
+      const issuedBy   = resp.headers.get('X-Issued-By') || TILLIT_CA;
+      const signedAt   = resp.headers.get('X-Signed-At') || '—';
+
+      const blob    = await resp.blob();
+      const url     = URL.createObjectURL(blob);
+      const cd      = resp.headers.get('Content-Disposition') || '';
+      const fnMatch = cd.match(/filename="([^"]+)"/);
+      const dlName  = fnMatch ? fnMatch[1] : signFile.name.replace('.pdf', '_signert.pdf');
+
+      const org   = document.getElementById('sigOrg').value.trim();
+      const title = document.getElementById('sigTitle').value.trim();
+
+      signResultDiv.innerHTML = `
+        <div class="sign-success">
+          <div class="sign-success-header">
+            <span class="badge">✅</span>
+            <div>
+              <h2>Dokumentet er signert</h2>
+              <p>${signFile.name}</p>
+            </div>
+          </div>
+          <div class="sign-success-body">
+            <div class="sign-detail-grid">
+              <span class="sign-detail-label">Signert av</span>
+              <span class="sign-detail-value">${signerName}${title ? ' · ' + title : ''}${org ? ' · ' + org : ''}</span>
+              <span class="sign-detail-label">Tidspunkt</span>
+              <span class="sign-detail-value">${signedAt}</span>
+              <span class="sign-detail-label">Utstedt av</span>
+              <span class="sign-detail-value">🏛️ ${issuedBy} · Tillit AS</span>
+            </div>
+            <a class="download-btn" href="${url}" download="${dlName}">
+              ⬇️ Last ned signert PDF
+            </a>
+          </div>
+        </div>`;
+      signResultDiv.style.display = 'block';
+
+    } catch {
+      showSignError('Kunne ikke nå API-et. Er serveren kjørende?');
+    } finally {
+      spinnerSign.style.display = 'none';
+      signBtn.disabled = false;
+    }
+  }
+
+  function showSignError(msg) {
+    signResultDiv.innerHTML = `<div class="error-box">⚠️ ${msg}</div>`;
+    signResultDiv.style.display = 'block';
+  }
+</script>
+</body>
+</html>

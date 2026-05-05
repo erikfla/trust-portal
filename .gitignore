@@ -216,3 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Trust Portal - private nøkler og sertifikater
+certs/ca.key
+certs/*.key
+# Behold ca.crt i git? Nei, lettere å regenerere
+certs/

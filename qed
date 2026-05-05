@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""
+qed – Quod Erat Demonstrandum
+Kommandolinjeverktøy for signering og verifisering av .qed-filer.
+
+Bruk:
+  ./qed sign   dokument.pdf  [--name "Navn"] [--title "Tittel"] [--org "Org AS"]
+  ./qed verify dokument.qed
+  ./qed unpack dokument.qed  [--out ./]
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+
+def cmd_sign(args):
+    from app.sign import SignRequest, _load_ca, _make_leaf_cert
+    from app.qed import pack_qed
+
+    infile = Path(args.file)
+    if not infile.exists():
+        print(f"✗  Finner ikke filen: {infile}", file=sys.stderr)
+        sys.exit(1)
+
+    name = args.name or input("Fullt navn: ").strip()
+    if not name:
+        print("✗  Navn er påkrevd.", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"  Laster CA …")
+    try:
+        ca_key, ca_cert = _load_ca()
+    except FileNotFoundError as e:
+        print(f"✗  {e}", file=sys.stderr)
+        print("   Kjør: python scripts/gen_certs.py", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"  Genererer sertifikat for {name} …")
+    from app.sign import SignRequest
+    req = SignRequest(
+        full_name=name,
+        title=args.title or None,
+        organization=args.org or None,
+        email=args.email or None,
+        reason=args.reason or "Jeg godkjenner dette dokumentet",
+    )
+
+    from app.sign import _make_leaf_cert
+    leaf_key, leaf_cert = _make_leaf_cert(req, ca_key, ca_cert)
+
+    print(f"  Signerer {infile.name} …")
+    original_bytes = infile.read_bytes()
+    qed_bytes = pack_qed(
+        original_bytes=original_bytes,
+        original_filename=infile.name,
+        leaf_key=leaf_key,
+        leaf_cert=leaf_cert,
+        ca_cert=ca_cert,
+        signer_name=name,
+        signer_organization=req.organization,
+        signer_title=req.title,
+        signer_email=req.email,
+        reason=req.reason,
+    )
+
+    out_path = infile.with_suffix(".qed")
+    if args.out:
+        out_path = Path(args.out) / out_path.name
+    out_path.write_bytes(qed_bytes)
+
+    print(f"\n✓  {out_path}")
+    print(f"   Signert av:  {name}" + (f" · {req.organization}" if req.organization else ""))
+    print(f"   Utstedt av:  QED Root CA G1")
+    print(f"   Størrelse:   {len(qed_bytes):,} bytes")
+    print(f"\n   QED.")
+
+
+def cmd_verify(args):
+    from app.qed import verify_qed
+
+    infile = Path(args.file)
+    if not infile.exists():
+        print(f"✗  Finner ikke filen: {infile}", file=sys.stderr)
+        sys.exit(1)
+
+    print(f"  Verifiserer {infile.name} …\n")
+    result = verify_qed(infile.read_bytes())
+
+    if result.error:
+        print(f"✗  Feil: {result.error}")
+        sys.exit(1)
+
+    m = result.manifest
+    ok  = lambda b: "✓" if b else "✗"
+    col = lambda b, s: s  # farger kan legges til med colorama
+
+    print(f"  {ok(result.valid)}  Gyldig signatur")
+    print(f"  {ok(result.intact)}  Dokument uendret  (SHA-256: {m.original_sha256[:16]}…)")
+    print(f"  {ok(result.trusted)}  Betrodd CA")
+    print()
+    print(f"  Fil:         {m.original_filename}")
+    print(f"  Signert av:  {m.signer_name}" + (f" · {m.signer_organization}" if m.signer_organization else ""))
+    if m.signer_title:
+        print(f"  Stilling:    {m.signer_title}")
+    print(f"  Tidspunkt:   {m.signed_at}")
+    print(f"  Utstedt av:  {m.issuer}")
+    print(f"  Grunn:       {m.reason}")
+
+    all_ok = result.valid and result.intact and result.trusted
+    print()
+    if all_ok:
+        print("  QED. ✓")
+    else:
+        print("  Verifisering feilet. ✗")
+        sys.exit(1)
+
+
+def cmd_unpack(args):
+    from app.qed import unpack_qed
+
+    infile = Path(args.file)
+    if not infile.exists():
+        print(f"✗  Finner ikke filen: {infile}", file=sys.stderr)
+        sys.exit(1)
+
+    original_bytes, filename = unpack_qed(infile.read_bytes())
+    out_dir  = Path(args.out) if args.out else infile.parent
+    out_path = out_dir / filename
+    out_path.write_bytes(original_bytes)
+
+    print(f"✓  Originalfil hentet ut: {out_path}")
+    print(f"   {len(original_bytes):,} bytes – uberørt original")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="qed",
+        description="Quod Erat Demonstrandum – kryptografisk bevisformat",
+    )
+    sub = parser.add_subparsers(dest="command")
+
+    # sign
+    p_sign = sub.add_parser("sign", help="Signer en fil og lag .qed")
+    p_sign.add_argument("file",              help="Filen som skal signeres")
+    p_sign.add_argument("--name",  "-n",     help="Fullt navn")
+    p_sign.add_argument("--title", "-t",     help="Stilling/tittel")
+    p_sign.add_argument("--org",   "-o",     help="Organisasjon")
+    p_sign.add_argument("--email", "-e",     help="E-post")
+    p_sign.add_argument("--reason",          help="Signeringsgrunn")
+    p_sign.add_argument("--out",             help="Output-mappe")
+
+    # verify
+    p_ver = sub.add_parser("verify", help="Verifiser en .qed-fil")
+    p_ver.add_argument("file", help=".qed-filen som skal verifiseres")
+
+    # unpack
+    p_unp = sub.add_parser("unpack", help="Hent ut originalfilen fra .qed")
+    p_unp.add_argument("file",       help=".qed-filen")
+    p_unp.add_argument("--out", "-o", help="Output-mappe (standard: samme mappe)")
+
+    args = parser.parse_args()
+
+    if args.command == "sign":    cmd_sign(args)
+    elif args.command == "verify": cmd_verify(args)
+    elif args.command == "unpack": cmd_unpack(args)
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    main()
